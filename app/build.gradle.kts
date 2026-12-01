@@ -33,8 +33,8 @@ android {
         applicationId = "com.cinefran.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 116
-        versionName = "0.3.6" // Includes all accumulated search, profile and platform corrections.
+        versionCode = 117
+        versionName = "0.3.7" // Brand cleanup and official Android TV launches.
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -72,7 +72,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-pruebas"
-            manifestPlaceholders["appLabel"] = "CINEFRAN Stremio 0.3.6"
+            manifestPlaceholders["appLabel"] = "CINEFRAN 0.3.7"
         }
         release {
             isMinifyEnabled = false

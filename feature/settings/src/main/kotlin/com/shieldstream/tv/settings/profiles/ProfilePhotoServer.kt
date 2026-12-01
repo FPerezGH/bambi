@@ -43,7 +43,7 @@ internal class ProfilePhotoServer(
         val token = ByteArray(24).also(SecureRandom()::nextBytes)
             .let { Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) }
         val address = localIpv4Address() ?: throw IOException("no_network")
-        val logo = runCatching { context.assets.open("phone_config_logo.png").use { it.readBytes() } }.getOrNull()
+        val logo = runCatching { context.resources.openRawResource(com.shieldstream.tv.ui.R.drawable.cinefran_logo).use { it.readBytes() } }.getOrNull()
         val s = Server(address, token, System.currentTimeMillis() + SESSION_MS, logo)
         s.start(5_000)
         server = s
@@ -77,8 +77,8 @@ internal class ProfilePhotoServer(
             if (session.method == Method.GET && (session.uri == "/" || session.uri == "/index.html")) {
                 return html(page)
             }
-            if (session.method == Method.GET && session.uri == "/logo.png" && logo != null) {
-                return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "image/png", ByteArrayInputStream(logo), logo.size.toLong())
+            if (session.method == Method.GET && session.uri == "/logo.webp" && logo != null) {
+                return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "image/webp", ByteArrayInputStream(logo), logo.size.toLong())
             }
             if (session.uri != "/api/photo" || session.method != Method.POST) return text(Response.Status.NOT_FOUND, "not_found")
             val supplied = session.headers["authorization"]?.removePrefix("Bearer ")?.toByteArray() ?: ByteArray(0)

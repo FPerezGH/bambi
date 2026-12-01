@@ -16,7 +16,14 @@ object ProfileIconFiles {
     fun file(context: Context, url: String): File = File(dir(context), sha1(url) + ".img")
 
     /** Lo que se le pasa a Coil: el archivo local si ya está descargado, o la URL. */
-    fun model(context: Context, url: String): Any = file(context, url).takeIf { it.isFile && it.length() > 0 } ?: url
+    fun model(context: Context, url: String): Any {
+        // Keep existing profile data intact, but replace retired mascot images at render time.
+        if (url.startsWith("file:///android_asset/profile_icons_bambi/") ||
+            url == "android.resource://" + context.packageName + "/drawable/cinefran_logo") {
+            return com.shieldstream.tv.ui.R.drawable.cinefran_logo
+        }
+        return file(context, url).takeIf { it.isFile && it.length() > 0 } ?: url
+    }
 
     private fun sha1(text: String): String = MessageDigest.getInstance("SHA-1")
         .digest(text.toByteArray())

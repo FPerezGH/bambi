@@ -63,40 +63,16 @@ data class ProfileIcon(val name: String, val url: String)
 /** Los iconos de una serie o categoría. */
 data class ProfileIconGroup(val title: String, val icons: List<ProfileIcon>)
 
-/**
- * Lista de iconos de perfil: primero los propios de Bambi (dentro de la app) y después los de Netflix
- * (assets/profile_icons.json, por serie, con la URL de cada imagen: esos no van en la app, se cargan al verlos).
- */
+/** Colecciones de avatares de CINEFRAN y de series. */
 object ProfileIcons {
-    /** Iconos propios de Bambi: van dentro de la app (assets/profile_icons_bambi), no se descargan. */
-    private const val BAMBI_DIR = "profile_icons_bambi"
     const val ASSET_PREFIX = "file:///android_asset/"
 
-    private val bambiNames = mapOf(
-        "01_sentado" to "Sentado",
-        "02_asomandose" to "Asomándose",
-        "03_sonriendo" to "Sonriendo",
-        "04_agazapado" to "Agazapado",
-        "05_palomitas" to "Palomitas",
-        "06_jugando" to "Jugando",
-        "07_dormido" to "Dormido",
-    )
-
-    /** true si es una foto subida desde el móvil (no un icono de la app ni de Netflix). */
+    /** Una foto local subida desde el móvil, no un recurso interno ni un icono remoto. */
     fun isUploadedPhoto(image: String?): Boolean = image != null && image.startsWith("file:") && !image.startsWith(ASSET_PREFIX)
 
-    private fun bambi(context: Context): ProfileIconGroup? = runCatching {
-        val files = context.assets.list(BAMBI_DIR).orEmpty().filter { it.endsWith(".webp") }.sorted()
-        ProfileIconGroup(
-            title = "Bambi",
-            icons = files.map { file ->
-                val key = file.removeSuffix(".webp")
-                ProfileIcon(bambiNames[key] ?: key, "$ASSET_PREFIX$BAMBI_DIR/$file")
-            },
-        )
-    }.getOrNull()?.takeIf { it.icons.isNotEmpty() }
-
-    fun load(context: Context): List<ProfileIconGroup> = listOfNotNull(bambi(context)) + loadNetflix(context)
+    fun load(context: Context): List<ProfileIconGroup> = listOf(
+        ProfileIconGroup("CINEFRAN", listOf(ProfileIcon("CINEFRAN", "android.resource://" + context.packageName + "/drawable/cinefran_logo")))
+    ) + loadNetflix(context)
 
     private fun loadNetflix(context: Context): List<ProfileIconGroup> = runCatching {
         val raw = context.assets.open("profile_icons.json").bufferedReader().use { it.readText() }

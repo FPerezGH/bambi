@@ -48,7 +48,7 @@ class ProfileIconWarmer @Inject constructor(
     fun warmAll() {
         if (all?.isActive == true) return
         all = scope.launch {
-            val urls = ProfileIcons.load(context).flatMap { group -> group.icons.map { it.url } }.distinct()
+            val urls = ProfileIcons.load(context).flatMap { group -> group.icons.map { it.url } }.filter { it.startsWith("https://") }.distinct()
             val missing = urls.filter { !ProfileIconFiles.file(context, it).isFile }
             if (missing.isEmpty()) return@launch
             val started = System.currentTimeMillis()
@@ -67,7 +67,7 @@ class ProfileIconWarmer @Inject constructor(
         return runCatching {
             target.parentFile?.mkdirs()
             val tmp = File(target.parentFile, target.name + ".part")
-            client.newCall(Request.Builder().url(url).header("User-Agent", "Bambi").build()).execute().use { response ->
+            client.newCall(Request.Builder().url(url).header("User-Agent", "CINEFRAN").build()).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching false
                 val body = response.body ?: return@runCatching false
                 tmp.outputStream().use { out -> body.byteStream().copyTo(out) }

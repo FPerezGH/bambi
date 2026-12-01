@@ -54,7 +54,7 @@ class PhoneConfigServer @Inject constructor(
         val token = ByteArray(32).also(SecureRandom()::nextBytes).toUrlToken()
         val expiresAt = System.currentTimeMillis() + SESSION_DURATION_MS
         val html = context.assets.open("phone_config.html").bufferedReader().use { it.readText() }
-        val logo = context.assets.open("phone_config_logo.png").use { it.readBytes() }
+        val logo = context.resources.openRawResource(com.shieldstream.tv.ui.R.drawable.cinefran_logo).use { it.readBytes() }
         val address = advertisedAddress ?: localIpv4Address() ?: throw IOException(texts.get(StringsR.string.settings_phone_config_no_network))
         val localServer = LocalServer(address, html, logo, token, expiresAt, mode)
         try {
@@ -87,7 +87,7 @@ class PhoneConfigServer @Inject constructor(
             if (session.method == Method.GET && (session.uri == "/" || session.uri == "/index.html")) {
                 return response(Response.Status.OK, "text/html; charset=utf-8", html)
             }
-            if (session.method == Method.GET && session.uri == "/logo.png") {
+            if (session.method == Method.GET && session.uri == "/logo.webp") {
                 return imageResponse(logo)
             }
             if (session.uri != "/api/config") return jsonResponse(Response.Status.NOT_FOUND, "{\"error\":\"not_found\"}")
@@ -134,7 +134,7 @@ class PhoneConfigServer @Inject constructor(
     }
 
     private fun imageResponse(body: ByteArray): Response =
-        NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "image/png", ByteArrayInputStream(body), body.size.toLong()).apply {
+        NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "image/webp", ByteArrayInputStream(body), body.size.toLong()).apply {
             addHeader("Cache-Control", "no-store")
             addHeader("X-Content-Type-Options", "nosniff")
         }
