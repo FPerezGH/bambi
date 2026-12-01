@@ -108,7 +108,7 @@ internal object OfficialPlatformLauncher {
         }
     }
 
-    suspend fun open(context: Context, platform: String, item: CatalogItem, @Suppress("UNUSED_PARAMETER") availabilityUrl: String?, mode: PlatformOpening, episode: Episode? = null): String? {
+    suspend fun open(context: Context, platform: String, item: CatalogItem, availabilityUrl: String?, mode: PlatformOpening, episode: Episode? = null): String? {
         val pm = context.packageManager
         val packages = StreamingPlatforms.packages(platform).filter { pkg ->
             runCatching {
@@ -135,12 +135,22 @@ internal object OfficialPlatformLauncher {
         if (packages.isEmpty()) return "$label no está instalada o no es compatible."
         if (mode != PlatformOpening.APP) {
             val targetEpisode = episode?.takeIf { item.type == MediaType.TV && mode == PlatformOpening.PLAY }
-            for (url in resolve(context, platform, item, targetEpisode, mode)) for (pkg in packages) {
-                if (launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), pkg, if (targetEpisode == null) "title-link" else "episode-link")) return null
+            fun launchLink(url: String, pkg: String, method: String): Boolean {
+                // Some TV apps expose a VIEW filter without BROWSABLE. Still require an exact package.
+                return launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), pkg, method) ||
+                    launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), pkg, method)
+            }
+            // TMDB normally supplies a generic watch page. Accept only a verified provider URL.
+            val direct = if (targetEpisode == null) listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) else emptyList()
+            val links = (direct + resolve(context, platform, item, targetEpisode, mode)).distinct()
+            for (url in links) for (pkg in packages) {
+                if (launchLink(url, pkg, if (targetEpisode == null) "title-link" else "episode-link")) return null
             }
             if (targetEpisode != null) {
-                for (url in resolve(context, platform, item, null, PlatformOpening.DETAILS)) for (pkg in packages) {
-                    if (launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), pkg, "series-detail"))
+                val seriesLinks = (listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) +
+                    resolve(context, platform, item, null, PlatformOpening.DETAILS)).distinct()
+                for (url in seriesLinks) for (pkg in packages) {
+                    if (launchLink(url, pkg, "series-detail"))
                         return "No hay enlace verificado para ese episodio; se ha abierto la serie en $label."
                 }
             }
@@ -150,9 +160,11 @@ internal object OfficialPlatformLauncher {
             }
         }
         for (pkg in packages) {
-            val intent = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
-            if (intent != null && launch(intent, pkg, "app-home")) return if (mode == PlatformOpening.APP) null
-                else "No hay enlace directo compatible para este título; se ha abierto $label."
+            val intents = listOfNotNull(pm.getLeanbackLaunchIntentForPackage(pkg), pm.getLaunchIntentForPackage(pkg))
+            for (intent in intents) {
+                if (launch(intent, pkg, "app-home")) return if (mode == PlatformOpening.APP) null
+                    else "No hay enlace directo compatible para este título; se ha abierto $label."
+            }
         }
         // Do not open TMDB's generic availability page or any unbound intent.
         Log.i(TAG, "$platform: no compatible activity")

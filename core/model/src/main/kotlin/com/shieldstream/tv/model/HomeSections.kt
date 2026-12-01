@@ -41,8 +41,9 @@ object StreamingPlatforms {
         "netflix" -> listOf("com.netflix.ninja")
         "prime" -> listOf("com.amazon.amazonvideo.livingroom")
         "max" -> listOf("com.wbd.stream", "com.wbd.hbomax", "com.hbo.hbonow")
-        "movistar" -> listOf("es.plus.yomvi")
-        "vodafone" -> listOf("com.vodafone.vtv")
+        // Spanish Android TV editions, not the mobile or international packages.
+        "movistar" -> listOf("com.movistarplus.androidtv")
+        "vodafone" -> listOf("com.vodafone.vtv.atv.es")
         else -> emptyList()
     }
     val labels = linkedMapOf("netflix" to "Netflix", "prime" to "Prime Video", "max" to "HBO Max",

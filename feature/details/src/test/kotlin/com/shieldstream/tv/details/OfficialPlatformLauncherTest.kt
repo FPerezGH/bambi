@@ -22,7 +22,10 @@ class OfficialPlatformLauncherTest {
         assertEquals("https://ver.movistarplus.es/ficha/?id=4201526", OfficialPlatformLauncher.officialUrl("movistar", "https://ver.movistarplus.es/ficha/?id=4201526"))
         assertEquals(null, OfficialPlatformLauncher.officialUrl("movistar", "https://www.mediasetinfinity.es/ficha/?id=4201526"))
         assertEquals(null, OfficialPlatformLauncher.officialUrl("movistar", "https://ver.movistarplus.es.evil.test/ficha/?id=4201526"))
-        assertEquals(listOf("es.plus.yomvi"), com.shieldstream.tv.model.StreamingPlatforms.packages("movistar"))
+        assertEquals(listOf("com.movistarplus.androidtv"), com.shieldstream.tv.model.StreamingPlatforms.packages("movistar"))
+        assertEquals(listOf("com.vodafone.vtv.atv.es"), com.shieldstream.tv.model.StreamingPlatforms.packages("vodafone"))
+        assertEquals(null, OfficialPlatformLauncher.officialUrl("movistar", "https://www.themoviedb.org/movie/123/watch?locale=ES"))
+        assertEquals(null, OfficialPlatformLauncher.officialUrl("vodafone", "https://www.themoviedb.org/movie/123/watch?locale=ES"))
     }
     @Test fun primeAcceptsAsin() {
         assertTrue(OfficialPlatformLauncher.links("prime", "B07ZPDN57Q", PlatformOpening.PLAY, false).isNotEmpty())

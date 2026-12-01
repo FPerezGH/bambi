@@ -28,8 +28,8 @@
         <package android:name="com.wbd.stream" />
         <package android:name="com.wbd.hbomax" />
         <package android:name="com.hbo.hbonow" />
-        <package android:name="es.plus.yomvi" />
-        <package android:name="com.vodafone.vtv" />
+        <package android:name="com.movistarplus.androidtv" />
+        <package android:name="com.vodafone.vtv.atv.es" />
     </queries>
 
     <application
