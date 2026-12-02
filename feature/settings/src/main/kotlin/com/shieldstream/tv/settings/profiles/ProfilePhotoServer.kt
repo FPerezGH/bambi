@@ -1,6 +1,7 @@
 package com.shieldstream.tv.settings.profiles
 
 import android.content.Context
+import com.shieldstream.tv.settings.R
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
@@ -43,7 +44,7 @@ internal class ProfilePhotoServer(
         val token = ByteArray(24).also(SecureRandom()::nextBytes)
             .let { Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) }
         val address = localIpv4Address() ?: throw IOException("no_network")
-        val logo = runCatching { context.resources.openRawResource(com.shieldstream.tv.ui.R.drawable.cinefran_logo).use { it.readBytes() } }.getOrNull()
+        val logo = runCatching { context.resources.openRawResource(R.raw.cinefran_web_logo).use { it.readBytes() } }.getOrNull()
         val s = Server(address, token, System.currentTimeMillis() + SESSION_MS, logo)
         s.start(5_000)
         server = s

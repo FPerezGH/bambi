@@ -76,6 +76,17 @@ jobs:
       - name: Run Android lint
         run: ./gradlew --no-daemon lintDebug
 
+      - name: Upload lint diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEFRAN-lint-diagnostics
+          path: |
+            **/build/reports/lint-results-debug.*
+            **/build/intermediates/lint_intermediate_text_report/**/lint-results-debug.txt
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Verify APK identity
         shell: bash
         run: |

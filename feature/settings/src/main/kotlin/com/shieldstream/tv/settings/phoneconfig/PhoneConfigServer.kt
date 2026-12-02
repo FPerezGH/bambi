@@ -1,6 +1,7 @@
 package com.shieldstream.tv.settings.phoneconfig
 
 import android.content.Context
+import com.shieldstream.tv.settings.R
 import android.util.Base64
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.Texts
@@ -54,7 +55,7 @@ class PhoneConfigServer @Inject constructor(
         val token = ByteArray(32).also(SecureRandom()::nextBytes).toUrlToken()
         val expiresAt = System.currentTimeMillis() + SESSION_DURATION_MS
         val html = context.assets.open("phone_config.html").bufferedReader().use { it.readText() }
-        val logo = context.resources.openRawResource(com.shieldstream.tv.ui.R.drawable.cinefran_logo).use { it.readBytes() }
+        val logo = context.resources.openRawResource(R.raw.cinefran_web_logo).use { it.readBytes() }
         val address = advertisedAddress ?: localIpv4Address() ?: throw IOException(texts.get(StringsR.string.settings_phone_config_no_network))
         val localServer = LocalServer(address, html, logo, token, expiresAt, mode)
         try {
