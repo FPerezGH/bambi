@@ -36,6 +36,11 @@ class OfficialPlatformLauncherTest {
         assertEquals(null, OfficialPlatformLauncher.officialUrl("max", "https://www.primevideo.com/detail/B07ZPDN57Q"))
         assertEquals(null, OfficialPlatformLauncher.officialUrl("max", "https://play.hbomax.com.evil.test/movie/dfa50804-e6f6-4fa2-a732-693dbc50527b"))
     }
+    @Test fun hboPlayerLinkAcceptedOnlyOnOfficialHost() {
+        val url = "https://play.hbomax.com/player/urn:hbo:episode:GXdbSsAz1uMPCwwEAACRF"
+        assertEquals(url, OfficialPlatformLauncher.officialUrl("max", url))
+        assertEquals(null, OfficialPlatformLauncher.officialUrl("max", url.replace("play.hbomax.com", "www.primevideo.com")))
+    }
     @Test fun rejectsUnknownOrUnsafeIds() {
         assertTrue(OfficialPlatformLauncher.links("netflix", "https://example.com", PlatformOpening.PLAY, false).isEmpty())
         assertTrue(OfficialPlatformLauncher.links("movistar", "123456", PlatformOpening.PLAY, false).isEmpty())

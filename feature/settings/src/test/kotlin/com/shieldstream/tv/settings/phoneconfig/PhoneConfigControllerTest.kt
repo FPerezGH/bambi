@@ -4,6 +4,7 @@ import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
+import com.shieldstream.tv.domain.OfficialLinksRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.domain.StremioAddonMetadata
@@ -29,7 +30,8 @@ import org.junit.Test
 class PhoneConfigControllerTest {
     private val apiKeys = mockk<ApiKeysRepository>(relaxed = true)
     private val settings = mockk<SettingsRepository>(relaxed = true)
-    private val controller = PhoneConfigController(apiKeys, settings, FakeTexts())
+    private val officialLinks = mockk<OfficialLinksRepository>(relaxed = true)
+    private val controller = PhoneConfigController(apiKeys, settings, FakeTexts(), officialLinks)
 
     init {
         every { apiKeys.keys } returns MutableStateFlow(
@@ -60,6 +62,23 @@ class PhoneConfigControllerTest {
         assertFalse(encoded.contains("tmdb-complete-secret"))
         assertFalse(encoded.contains("alldebrid-complete-secret"))
         assertTrue(encoded.contains("\"addons\":[]"))
+    }
+
+    @Test
+    fun `streaming availability is editable and validated before save`() = runTest {
+        assertTrue(controller.snapshot().keys.any { it.service == "STREAMING_AVAILABILITY" })
+        coEvery { officialLinks.checkKey("valid-key") } returns KeyCheck.Valid()
+        val result = controller.update(update(keys = listOf(PhoneKeyUpdateDto("STREAMING_AVAILABILITY", "valid-key"))))
+        assertTrue(result is PhoneConfigUpdateResult.Success)
+        io.mockk.verify(exactly = 1) { officialLinks.setKey("valid-key") }
+    }
+
+    @Test
+    fun `invalid streaming key is not stored`() = runTest {
+        coEvery { officialLinks.checkKey("bad-key") } returns KeyCheck.Invalid("Invalid")
+        val result = controller.update(update(keys = listOf(PhoneKeyUpdateDto("STREAMING_AVAILABILITY", "bad-key"))))
+        assertTrue(result is PhoneConfigUpdateResult.ValidationFailed)
+        io.mockk.verify(exactly = 0) { officialLinks.setKey(any()) }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.shieldstream.tv.data.repository
 
 import com.shieldstream.tv.data.security.TokenStore
 import com.shieldstream.tv.domain.OfficialLinksRepository
+import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.Episode
 import com.shieldstream.tv.model.MediaType
@@ -29,6 +30,31 @@ class OfficialLinksRepositoryImpl @Inject constructor(private val store: TokenSt
         cache.evictAll()
     }
 
+    override suspend fun checkKey(key: String): KeyCheck = withContext(Dispatchers.IO) {
+        val clean = key.trim()
+        if (clean.isBlank() || clean.length > 512 || clean.any { it.isWhitespace() }) {
+            return@withContext KeyCheck.Invalid("Introduce una clave API válida, sin espacios.")
+        }
+        var connection: HttpURLConnection? = null
+        try {
+            val conn = URL("https://api.movieofthenight.com/v4/countries/es").openConnection() as HttpURLConnection
+            connection = conn
+            conn.connectTimeout = 5000
+            conn.readTimeout = 8000
+            conn.instanceFollowRedirects = false
+            conn.setRequestProperty("X-API-Key", clean)
+            conn.setRequestProperty("Accept", "application/json")
+            when (conn.responseCode) {
+                200 -> KeyCheck.Valid("Conexión correcta · España")
+                401, 403 -> KeyCheck.Invalid("Clave no autorizada. Utiliza la clave de developers.movieofthenight.com, no una clave de RapidAPI.")
+                429 -> KeyCheck.Invalid("Límite de peticiones alcanzado. Revisa tu plan y vuelve a probar.")
+                else -> KeyCheck.Invalid("Servicio no disponible (HTTP ${conn.responseCode}).")
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { KeyCheck.Invalid("No se pudo conectar con Streaming Availability.") }
+        finally { connection?.disconnect() }
+    }
+
     override suspend fun links(platform: String, item: CatalogItem, episode: Episode?, mode: PlatformOpening): List<String> = withContext(Dispatchers.IO) {
         if (platform !in setOf("netflix", "prime", "max")) return@withContext emptyList()
         val key = store.getSecret(keyName)?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
@@ -48,7 +74,10 @@ class OfficialLinksRepositoryImpl @Inject constructor(private val store: TokenSt
                 conn.instanceFollowRedirects = false
                 conn.setRequestProperty("X-API-Key", key)
                 conn.setRequestProperty("Accept", "application/json")
-                if (conn.responseCode != 200) return@withContext emptyList()
+                if (conn.responseCode != 200) {
+                    android.util.Log.w("CinefranPlatforms", "Streaming Availability returned HTTP ${conn.responseCode}")
+                    return@withContext emptyList()
+                }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 Json.parseToJsonElement(body).jsonObject.also { cache.put(id, System.currentTimeMillis() to it) }
             }

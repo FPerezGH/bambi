@@ -178,6 +178,7 @@ private fun SettingsList(
                     )
                 }
             }
+            item(key = "official_streaming_links") { OfficialLinksCard(onOpenPhoneConfig = onOpenPhoneConfig) }
             item { SectionTitle("Servicios de reproducción") }
             item { PlaybackModeCard() }
             item { OptionalDebridCard() }
@@ -215,7 +216,6 @@ private fun SettingsList(
             }
             item { SectionTitle("Integraciones") }
             item { TraktConfigurationCard() }
-            item { OfficialLinksCard() }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_other_services)) }
             items(otherServices, key = { it.service.name }) { ui ->
                 ServiceCard(

@@ -39,7 +39,7 @@ internal object OfficialPlatformLauncher {
             "prime" -> if (id.matches(Regex("[A-Z0-9]{26}|B[A-Z0-9]{9}|amzn[0-9]\\.dv\\.gti\\.[0-9a-fA-F-]{36}"))) {
                 listOf("https://app.primevideo.com/detail?gti=$id", "https://www.primevideo.com/detail/$id")
             } else emptyList()
-            "max" -> if (id.matches(Regex("(?:episode|extra|feature|movie|franchise|season|series|show|shows)/(?:urn:hbo:(?:episode|extra|feature|movie|franchise|season|series|show|shows):[A-Za-z0-9_-]{21}|[0-9a-fA-F-]{36})"))) {
+            "max" -> if (id.matches(Regex("(?:player|episode|extra|feature|movie|franchise|season|series|show|shows)/(?:urn:hbo:(?:episode|extra|feature|movie|franchise|season|series|show|shows):[A-Za-z0-9_-]{21}|[0-9a-fA-F-]{36})"))) {
                 listOf("https://play.hbomax.com/$id", "https://play.max.com/$id")
             } else emptyList()
             else -> emptyList()
@@ -155,10 +155,19 @@ internal object OfficialPlatformLauncher {
             val targetEpisode = episode?.takeIf { item.type == MediaType.TV && mode == PlatformOpening.PLAY }
             fun launchLink(url: String, pkg: String, method: String): Boolean {
                 val alternatives = when {
-                    platform == "netflix" && url.startsWith("https://www.netflix.com/") ->
-                        listOf(url, url.replaceFirst("https://", "nflx://"))
+                    platform == "netflix" && url.startsWith("https://www.netflix.com/") -> {
+                        val play = if (mode == PlatformOpening.PLAY && (item.type != MediaType.TV || method == "episode-link"))
+                            url.replace("/title/", "/watch/") else url
+                        listOf(play, play.replaceFirst("https://", "nflx://"), url, url.replaceFirst("https://", "nflx://")).distinct()
+                    }
                     platform == "prime" && url.startsWith("https://app.primevideo.com/detail?gti=") ->
                         listOf(url, "https://www.primevideo.com/detail/" + url.substringAfter("gti="))
+                    platform == "max" && url.startsWith("https://play.") -> {
+                        val alternate = if (url.startsWith("https://play.hbomax.com/"))
+                            url.replaceFirst("play.hbomax.com", "play.max.com")
+                        else url.replaceFirst("play.max.com", "play.hbomax.com")
+                        listOf(url, alternate).distinct()
+                    }
                     else -> listOf(url)
                 }
                 for (candidate in alternatives) {

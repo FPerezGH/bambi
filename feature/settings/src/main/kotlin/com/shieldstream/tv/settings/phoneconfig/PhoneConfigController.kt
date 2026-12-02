@@ -4,6 +4,7 @@ import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
 import com.shieldstream.tv.domain.KeyCheck
+import com.shieldstream.tv.domain.OfficialLinksRepository
 import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.domain.SourceProvider
 import com.shieldstream.tv.domain.StremioAddons
@@ -116,7 +117,9 @@ class PhoneConfigController @Inject constructor(
     private val apiKeys: ApiKeysRepository,
     private val settings: SettingsRepository,
     private val texts: Texts,
+    private val officialLinks: OfficialLinksRepository,
 ) {
+    private val streamingService = "STREAMING_AVAILABILITY"
     private var selectedSetupLanguage: AppLanguage? = null
     private val addonTestResults = mutableMapOf<String, String>()
 
@@ -145,7 +148,14 @@ class PhoneConfigController @Inject constructor(
             language = (if (mode == PhoneConfigMode.SETUP) selectedSetupLanguage ?: settings.language else settings.language).name.lowercase(),
             debrid = debrid.name,
             debridOptions = DebridService.entries.map { PhoneOptionDto(it.name, it.title) },
-            keys = ApiService.entries
+            keys = (if (mode == PhoneConfigMode.EDIT) listOf(PhoneKeyDto(
+                service = streamingService,
+                title = "Streaming Availability (Movie of the Night)",
+                keyLabel = "API Key",
+                helpUrl = "https://developers.movieofthenight.com/",
+                configured = officialLinks.configured(),
+                required = false,
+            )) else emptyList()) + ApiService.entries
                 .filter { mode == PhoneConfigMode.EDIT || it != ApiService.AIOSTREAMS }
                 .map { service ->
                     val key = keys[service]
@@ -209,11 +219,24 @@ class PhoneConfigController @Inject constructor(
             null
         }
 
-        val changes = request.keys.map { change ->
+        val streamingChange = request.keys.firstOrNull { it.service == streamingService }
+        require(streamingChange == null || mode == PhoneConfigMode.EDIT)
+        val changes = request.keys.filterNot { it.service == streamingService }.map { change ->
             val service = change.service.toEnum<ApiService>()
             Triple(service, change.value?.trim(), change.remove)
         }
         val errors = linkedMapOf<String, String>()
+        if (streamingChange != null) {
+            val value = streamingChange.value?.trim()
+            when {
+                streamingChange.remove && value != null -> errors[streamingService] = texts.get(StringsR.string.settings_phone_config_invalid_request)
+                !streamingChange.remove && value.isNullOrBlank() -> errors[streamingService] = texts.get(StringsR.string.settings_phone_config_key_required)
+                !streamingChange.remove && value != null -> when (val result = officialLinks.checkKey(value)) {
+                    is KeyCheck.Valid -> Unit
+                    is KeyCheck.Invalid -> errors[streamingService] = result.message
+                }
+            }
+        }
         for ((service, value, remove) in changes) {
             val required = service.required || (mode == PhoneConfigMode.SETUP && service == debrid.apiService)
             when {
@@ -296,6 +319,7 @@ class PhoneConfigController @Inject constructor(
                 value != null -> apiKeys.set(service, value)
             }
         }
+        streamingChange?.let { officialLinks.setKey(if (it.remove) null else it.value?.trim()) }
         if (request.addons.any { !it.test }) {
             apiKeys.set(ApiService.AIOSTREAMS, StremioAddons.serialize(updatedAddons))
         }

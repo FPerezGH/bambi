@@ -15,42 +15,76 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shieldstream.tv.domain.KeyCheck
 import com.shieldstream.tv.domain.OfficialLinksRepository
 import com.shieldstream.tv.domain.ProfileRepository
 import com.shieldstream.tv.ui.component.TvButton
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class OfficialLinksViewModel @Inject constructor(private val repository: OfficialLinksRepository, profiles: ProfileRepository) : ViewModel() {
     val profile = profiles.active
-    fun configured() = repository.configured()
-    fun save(key: String?) = repository.setKey(key)
+    val configured = MutableStateFlow(repository.configured())
+    val busy = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
+    fun refresh() { configured.value = repository.configured(); error.value = null }
+    fun save(key: String?, onSaved: () -> Unit) {
+        if (busy.value) return
+        busy.value = true
+        error.value = null
+        viewModelScope.launch {
+            try {
+                if (key != null) {
+                    when (val result = repository.checkKey(key)) {
+                        is KeyCheck.Invalid -> { error.value = result.message; return@launch }
+                        is KeyCheck.Valid -> Unit
+                    }
+                }
+                repository.setKey(key)
+                refresh()
+                onSaved()
+            } finally { busy.value = false }
+        }
+    }
 }
 
 @Composable
-internal fun OfficialLinksCard(viewModel: OfficialLinksViewModel = hiltViewModel()) {
+internal fun OfficialLinksCard(onOpenPhoneConfig: () -> Unit, viewModel: OfficialLinksViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     if (profile.kids) return
+    val configured by viewModel.configured.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    var configured by remember { mutableStateOf(viewModel.configured()) }
+    LaunchedEffect(Unit) { viewModel.refresh() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TvButton(text = if (configured) "Enlaces de streaming · Configurados" else "Enlaces de streaming · Configurar", onClick = { open = true })
-        Text("Enlaces específicos de Netflix, Prime Video y HBO Max en España. Clave opcional de Streaming Availability.", color = Color.LightGray)
+        SectionTitle("Enlaces directos de streaming")
+        Text(if (configured) "Streaming Availability · Clave guardada" else "Streaming Availability · Sin configurar", color = Color.White)
+        Text("Netflix, Prime Video y HBO Max · España. Introduce la clave de Movie of the Night para buscar el título o episodio exacto.", color = Color.LightGray)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TvButton("Configurar desde el móvil (QR)", onClick = onOpenPhoneConfig)
+            TvButton("Introducir clave en TV", onClick = { viewModel.refresh(); open = true })
+        }
     }
     if (open) {
         var key by remember { mutableStateOf("") }
-        Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = { if (!busy) open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.width(650.dp).background(Color(0xFF202024), RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Enlaces de streaming", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                Text("Consigue una clave gratuita en developers.movieofthenight.com. No necesitas instalar nada ni proporcionar contraseñas de Netflix, Prime Video o HBO Max.", color = Color.LightGray)
-                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("API key") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                Text("Streaming Availability · API Key", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                Text("Clave de developers.movieofthenight.com. No es la contraseña de ninguna plataforma.", color = Color.LightGray)
+                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("API Key") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), enabled = !busy, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                if (busy) Text("Comprobando conexión…", color = Color.LightGray)
+                error?.let { Text(it, color = Color(0xFFFF7777)) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvButton("Guardar", { viewModel.save(key); configured = viewModel.configured(); open = false }, enabled = key.isNotBlank())
-                    TvButton("Desactivar", { viewModel.save(null); configured = false; open = false }, enabled = configured)
-                    TvButton("Cancelar", { open = false })
+                    TvButton("Comprobar y guardar", { viewModel.save(key) { open = false } }, enabled = !busy && key.isNotBlank())
+                    TvButton("Desactivar", { viewModel.save(null) { open = false } }, enabled = !busy && configured)
+                    TvButton("Cancelar", { open = false }, enabled = !busy)
                 }
             }
         }
