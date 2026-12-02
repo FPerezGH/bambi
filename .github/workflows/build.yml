@@ -13,7 +13,7 @@ on:
       publish:
         description: 'Publish permanently signed CINEFRAN release (requires repository secrets)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
           retention-days: 14
 
   publish:
-    if: ${{ github.ref == 'refs/heads/cinefran-stremio' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ github.ref == 'refs/heads/cinefran-stremio' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'false')) }}
     needs: build
     permissions:
       contents: write
