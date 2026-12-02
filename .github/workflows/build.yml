@@ -1,4 +1,4 @@
-# Build Bambi on every push and pull request, and manually from the Actions tab.
+# Build CINEFRAN on branch pushes, pull requests, or manually from the Actions tab.
 # Without credentials: local.properties is not tracked, so the APK contains no preloaded keys
 # (equivalent to seedKeys=false) and uses a disposable debug key. Never distribute that APK as an update.
 # Publication requires the permanent CINEFRAN certificate and successful validation.
@@ -61,6 +61,18 @@ jobs:
             sleep 15
           done
 
+      - name: Upload unit test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEFRAN-test-diagnostics
+          path: |
+            gradle-build.log
+            **/build/test-results/**/TEST-*.xml
+            **/build/reports/tests/**
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Run Android lint
         run: ./gradlew --no-daemon lintDebug
 
@@ -92,7 +104,7 @@ jobs:
           retention-days: 14
 
   publish:
-    if: ${{ github.ref == 'refs/heads/cinefran-stremio' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)) }}
+    if: ${{ github.ref == 'refs/heads/cinefran-stremio' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: build
     permissions:
       contents: write
@@ -117,8 +129,8 @@ jobs:
           VERSION=$(awk -F'"' '/versionName = / {print $2; exit}' app/build.gradle.kts)
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [ -z "$SIGNING_BUNDLE" ] && [ -z "$LEGACY_KEY" ]; then
-            echo "::notice::Configure the CINEFRAN_SIGNING repository secret, then rerun all jobs."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Missing CINEFRAN_SIGNING repository secret. Cannot publish a signed APK."
+            exit 1
           elif gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::notice::This version is already published. Increment versionCode and versionName before releasing again."
             echo "publish=false" >> "$GITHUB_OUTPUT"
