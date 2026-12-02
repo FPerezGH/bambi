@@ -17,7 +17,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Public Wikidata mappings only; never authenticates to a streaming service. */
+/** Official provider links; never authenticates to a streaming service. */
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface OfficialLinksEntryPoint {
+    fun officialLinks(): com.shieldstream.tv.domain.OfficialLinksRepository
+}
+
 internal object OfficialPlatformLauncher {
     private const val TAG = "CinefranPlatforms"
     private const val CACHE = "cinefran_platform_links"
@@ -31,7 +37,7 @@ internal object OfficialPlatformLauncher {
                 if (mode == PlatformOpening.PLAY && !series) listOf("nflx://www.netflix.com/watch/$id", "https://www.netflix.com/watch/$id", nativeDetail, detail) else listOf(nativeDetail, detail)
             } else emptyList()
             "prime" -> if (id.matches(Regex("[A-Z0-9]{26}|B[A-Z0-9]{9}|amzn[0-9]\\.dv\\.gti\\.[0-9a-fA-F-]{36}"))) {
-                if (id.startsWith("amzn")) listOf("https://app.primevideo.com/detail?gti=$id", "https://www.primevideo.com/detail/$id") else listOf("https://www.primevideo.com/detail/$id")
+                listOf("https://app.primevideo.com/detail?gti=$id", "https://www.primevideo.com/detail/$id")
             } else emptyList()
             "max" -> if (id.matches(Regex("(?:episode|extra|feature|movie|franchise|season|series|show|shows)/(?:urn:hbo:(?:episode|extra|feature|movie|franchise|season|series|show|shows):[A-Za-z0-9_-]{21}|[0-9a-fA-F-]{36})"))) {
                 listOf("https://play.hbomax.com/$id", "https://play.max.com/$id")
@@ -97,12 +103,19 @@ internal object OfficialPlatformLauncher {
         val parsed = runCatching { java.net.URI(url) }.getOrNull() ?: return null
         if (parsed.scheme !in setOf("http", "https") || parsed.userInfo != null || parsed.port != -1 || parsed.fragment != null) return null
         val host = parsed.host?.lowercase(java.util.Locale.ROOT) ?: return null
-        val path = parsed.path.orEmpty()
+        val path = parsed.path.orEmpty().trimEnd('/')
         return when (platform) {
             "movistar" -> if (host == "ver.movistarplus.es" && path.trimEnd('/') == "/ficha" && parsed.rawQuery?.matches(Regex("id=[0-9]{1,12}")) == true)
                 "https://ver.movistarplus.es/ficha/?" + parsed.rawQuery else null
-            "netflix" -> if (host in setOf("www.netflix.com", "netflix.com") && path.matches(Regex("/(?:title|watch)/[0-9]{6,8}"))) "https://www.netflix.com$path" else null
-            "prime" -> if (host in setOf("www.primevideo.com", "primevideo.com") && path.matches(Regex("/detail/(?:[A-Z0-9]{26}|B[A-Z0-9]{9}|amzn[0-9]\\.dv\\.gti\\.[0-9a-fA-F-]{36})"))) "https://www.primevideo.com$path" else null
+            "netflix" -> if (host in setOf("www.netflix.com", "netflix.com") && path.matches(Regex("/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:title|watch)/[0-9]{6,10}", RegexOption.IGNORE_CASE))) "https://www.netflix.com/" + path.split('/').takeLast(2).joinToString("/") else null
+            "prime" -> {
+                val id = if (host == "app.primevideo.com" && path == "/detail")
+                    parsed.rawQuery?.split('&')?.firstOrNull { it.startsWith("gti=") }?.substringAfter('=')
+                else if (host in setOf("www.primevideo.com", "primevideo.com") && "/detail/" in path)
+                    path.substringAfterLast("/detail/")
+                else null
+                id?.let { links("prime", it, PlatformOpening.DETAILS, false).firstOrNull() }
+            }
             "max" -> if (host in setOf("play.hbomax.com", "play.max.com") && links("max", path.removePrefix("/"), PlatformOpening.DETAILS, false).isNotEmpty()) "https://$host$path" else null
             else -> null
         }
@@ -133,6 +146,10 @@ internal object OfficialPlatformLauncher {
             false
         }
         if (packages.isEmpty()) return "$label no está instalada o no es compatible."
+        // A service-specific catalog returns actual content identifiers, unlike generic TMDB watch links.
+        val officialLinks = runCatching {
+            dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, OfficialLinksEntryPoint::class.java).officialLinks()
+        }.getOrNull()
         if (mode != PlatformOpening.APP) {
             val targetEpisode = episode?.takeIf { item.type == MediaType.TV && mode == PlatformOpening.PLAY }
             fun launchLink(url: String, pkg: String, method: String): Boolean {
@@ -142,13 +159,15 @@ internal object OfficialPlatformLauncher {
             }
             // TMDB normally supplies a generic watch page. Accept only a verified provider URL.
             val direct = if (targetEpisode == null) listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) else emptyList()
-            val links = (direct + resolve(context, platform, item, targetEpisode, mode)).distinct()
-            for (url in links) for (pkg in packages) {
+            val offered = officialLinks?.links(platform, item, targetEpisode, mode).orEmpty().mapNotNull { officialUrl(platform, it) }
+            val candidates = (offered + direct + if (offered.isEmpty()) resolve(context, platform, item, targetEpisode, mode) else emptyList()).distinct()
+            for (url in candidates) for (pkg in packages) {
                 if (launchLink(url, pkg, if (targetEpisode == null) "title-link" else "episode-link")) return null
             }
             if (targetEpisode != null) {
-                val seriesLinks = (listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) +
-                    resolve(context, platform, item, null, PlatformOpening.DETAILS)).distinct()
+                val offeredSeries = officialLinks?.links(platform, item, null, PlatformOpening.DETAILS).orEmpty().mapNotNull { officialUrl(platform, it) }
+                val seriesLinks = (offeredSeries + listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) +
+                    if (offeredSeries.isEmpty()) resolve(context, platform, item, null, PlatformOpening.DETAILS) else emptyList()).distinct()
                 for (url in seriesLinks) for (pkg in packages) {
                     if (launchLink(url, pkg, "series-detail"))
                         return "No hay enlace verificado para ese episodio; se ha abierto la serie en $label."
@@ -163,6 +182,8 @@ internal object OfficialPlatformLauncher {
             val intents = listOfNotNull(pm.getLeanbackLaunchIntentForPackage(pkg), pm.getLaunchIntentForPackage(pkg))
             for (intent in intents) {
                 if (launch(intent, pkg, "app-home")) return if (mode == PlatformOpening.APP) null
+                    else if (platform in setOf("netflix", "prime", "max") && officialLinks?.configured() != true)
+                        "No hay enlace directo. Configura Enlaces de streaming en Ajustes; se ha abierto $label."
                     else "No hay enlace directo compatible para este título; se ha abierto $label."
             }
         }

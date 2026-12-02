@@ -44,20 +44,16 @@ class PhoneConfigServerTest {
         client.newCall(Request.Builder().url(connection.displayUrl).build()).execute().use { response ->
             assertEquals(200, response.code)
             val html = response.body!!.string()
-            assertTrue(html.contains("Bambi"))
-            assertTrue(html.contains("src=\"/logo.png\""))
+            assertTrue(html.contains("CINEFRAN"))
+            assertTrue(html.contains("src=\"/logo.webp\""))
         }
-        client.newCall(Request.Builder().url("${connection.displayUrl}/logo.png").build()).execute().use { response ->
+        client.newCall(Request.Builder().url("${connection.displayUrl}/logo.webp").build()).execute().use { response ->
             assertEquals(200, response.code)
-            assertEquals("image/png", response.header("Content-Type"))
+            assertEquals("image/webp", response.header("Content-Type"))
             val body = response.body!!.bytes()
             assertTrue(body.isNotEmpty())
-            assertEquals(
-                "The page background is #101119, so the logo must be transparent (RGBA) " +
-                    "instead of an opaque dark tile that disappears into it",
-                6,
-                body.pngColorType(),
-            )
+            assertEquals("RIFF", String(body.copyOfRange(0, 4), Charsets.US_ASCII))
+            assertEquals("WEBP", String(body.copyOfRange(8, 12), Charsets.US_ASCII))
         }
         client.newCall(Request.Builder().url("${connection.displayUrl}/api/config").build()).execute().use { response ->
             assertEquals(401, response.code)

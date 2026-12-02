@@ -30,6 +30,12 @@ class OfficialPlatformLauncherTest {
     @Test fun primeAcceptsAsin() {
         assertTrue(OfficialPlatformLauncher.links("prime", "B07ZPDN57Q", PlatformOpening.PLAY, false).isNotEmpty())
     }
+    @Test fun officialCatalogUrlsDoNotCrossServices() {
+        assertEquals("https://www.netflix.com/title/80234304", OfficialPlatformLauncher.officialUrl("netflix", "https://www.netflix.com/es/title/80234304/"))
+        assertEquals("https://app.primevideo.com/detail?gti=B07ZPDN57Q", OfficialPlatformLauncher.officialUrl("prime", "https://www.primevideo.com/detail/B07ZPDN57Q/"))
+        assertEquals(null, OfficialPlatformLauncher.officialUrl("max", "https://www.primevideo.com/detail/B07ZPDN57Q"))
+        assertEquals(null, OfficialPlatformLauncher.officialUrl("max", "https://play.hbomax.com.evil.test/movie/dfa50804-e6f6-4fa2-a732-693dbc50527b"))
+    }
     @Test fun rejectsUnknownOrUnsafeIds() {
         assertTrue(OfficialPlatformLauncher.links("netflix", "https://example.com", PlatformOpening.PLAY, false).isEmpty())
         assertTrue(OfficialPlatformLauncher.links("movistar", "123456", PlatformOpening.PLAY, false).isEmpty())

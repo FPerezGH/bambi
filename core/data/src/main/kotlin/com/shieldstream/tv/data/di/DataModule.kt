@@ -45,6 +45,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
+    @Binds
+    @Singleton
+    abstract fun bindOfficialLinks(impl: com.shieldstream.tv.data.repository.OfficialLinksRepositoryImpl): com.shieldstream.tv.domain.OfficialLinksRepository
+
     @Binds @Singleton
     abstract fun bindPortableBackup(impl: com.shieldstream.tv.data.security.PortableBackupImpl): com.shieldstream.tv.domain.PortableBackup
 
