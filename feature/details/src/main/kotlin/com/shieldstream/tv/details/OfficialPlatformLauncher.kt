@@ -136,7 +136,8 @@ internal object OfficialPlatformLauncher {
             val target = intent.resolveActivity(pm)
             if (target == null || target.packageName != pkg) false
             else {
-                intent.component = target
+                // Let Android resolve the exported VIEW activity within the chosen provider.
+                // Keep the package constraint; never allow a browser or another provider to receive the link.
                 context.startActivity(intent)
                 Log.i(TAG, "$platform: $method -> $pkg/" + target.className)
                 true
@@ -153,9 +154,25 @@ internal object OfficialPlatformLauncher {
         if (mode != PlatformOpening.APP) {
             val targetEpisode = episode?.takeIf { item.type == MediaType.TV && mode == PlatformOpening.PLAY }
             fun launchLink(url: String, pkg: String, method: String): Boolean {
-                // Some TV apps expose a VIEW filter without BROWSABLE. Still require an exact package.
-                return launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), pkg, method) ||
-                    launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), pkg, method)
+                val alternatives = when {
+                    platform == "netflix" && url.startsWith("https://www.netflix.com/") ->
+                        listOf(url, url.replaceFirst("https://", "nflx://"))
+                    platform == "prime" && url.startsWith("https://app.primevideo.com/detail?gti=") ->
+                        listOf(url, "https://www.primevideo.com/detail/" + url.substringAfter("gti="))
+                    else -> listOf(url)
+                }
+                for (candidate in alternatives) {
+                    fun viewIntent(browsable: Boolean): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(candidate)).apply {
+                        if (browsable) addCategory(Intent.CATEGORY_BROWSABLE)
+                        if (platform == "netflix") {
+                            // Match Trakt's Android TV handoff: a new Netflix task receives the requested title.
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            putExtra("source", "30")
+                        }
+                    }
+                    if (launch(viewIntent(false), pkg, method) || launch(viewIntent(true), pkg, method)) return true
+                }
+                return false
             }
             // TMDB normally supplies a generic watch page. Accept only a verified provider URL.
             val direct = if (targetEpisode == null) listOfNotNull(availabilityUrl?.let { officialUrl(platform, it) }) else emptyList()
