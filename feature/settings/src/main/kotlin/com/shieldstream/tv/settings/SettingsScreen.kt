@@ -178,7 +178,6 @@ private fun SettingsList(
                     )
                 }
             }
-            item(key = "official_streaming_links") { OfficialLinksCard(onOpenPhoneConfig = onOpenPhoneConfig) }
             item { SectionTitle("Servicios de reproducción") }
             item { PlaybackModeCard() }
             item { OptionalDebridCard() }
@@ -367,6 +366,7 @@ private fun SettingsList(
             }
             item { SectionTitle(localizedStringResource(StringsR.string.settings_about)) }
             item { AboutCard() }
+            item(key = "official_streaming_links") { OfficialLinksCard(onOpenPhoneConfig = onOpenPhoneConfig) }
             item { PortableBackupCard() }
             if (showRequests) {
                 item { FamilyRequestsCard(count = pendingRequestCount, onClick = onOpenRequests) }

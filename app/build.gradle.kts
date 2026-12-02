@@ -33,8 +33,8 @@ android {
         applicationId = "com.cinefran.tv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 118
-        versionName = "0.3.8" // Validated streaming key setup and direct links.
+        versionCode = 119
+        versionName = "0.3.9" // Accessible streaming configuration and About branding.
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")
@@ -72,7 +72,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-pruebas"
-            manifestPlaceholders["appLabel"] = "CINEFRAN 0.3.8"
+            manifestPlaceholders["appLabel"] = "CINEFRAN 0.3.9"
         }
         release {
             isMinifyEnabled = false

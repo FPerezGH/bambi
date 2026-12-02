@@ -8,6 +8,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -56,31 +60,44 @@ class OfficialLinksViewModel @Inject constructor(private val repository: Officia
 @Composable
 internal fun OfficialLinksCard(onOpenPhoneConfig: () -> Unit, viewModel: OfficialLinksViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    if (profile.kids) return
+    if (profile.kids) {
+        FocusCard { _ ->
+            Text("Streaming Availability · Disponible desde un perfil de adulto", color = SettingsMuted)
+        }
+        return
+    }
     val configured by viewModel.configured.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.refresh() }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Enlaces directos de streaming")
-        Text(if (configured) "Streaming Availability · Clave guardada" else "Streaming Availability · Sin configurar", color = Color.White)
-        Text("Netflix, Prime Video y HBO Max · España. Introduce la clave de Movie of the Night para buscar el título o episodio exacto.", color = Color.LightGray)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TvButton("Configurar desde el móvil (QR)", onClick = onOpenPhoneConfig)
-            TvButton("Introducir clave en TV", onClick = { viewModel.refresh(); open = true })
+    FocusCard(onClick = { viewModel.refresh(); open = true }) { focused ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Streaming Availability · API Key", color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                Text(if (configured) "Clave guardada · OK para editar" else "Sin configurar · OK para introducir la clave de Movie of the Night",
+                    color = SettingsMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("OK", color = if (focused) Color.White else Color.Transparent)
         }
     }
     if (open) {
         var key by remember { mutableStateOf("") }
+        val keyFocus = remember { FocusRequester() }
         Dialog(onDismissRequest = { if (!busy) open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(Modifier.width(650.dp).background(Color(0xFF202024), RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Streaming Availability · API Key", color = Color.White, style = MaterialTheme.typography.headlineSmall)
                 Text("Clave de developers.movieofthenight.com. No es la contraseña de ninguna plataforma.", color = Color.LightGray)
+                LaunchedEffect(Unit) {
+                    withFrameNanos { }
+                    runCatching { keyFocus.requestFocus() }
+                }
                 OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text("API Key") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), enabled = !busy, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    modifier = Modifier.fillMaxWidth().focusRequester(keyFocus), enabled = !busy, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 if (busy) Text("Comprobando conexión…", color = Color.LightGray)
                 error?.let { Text(it, color = Color(0xFFFF7777)) }
+                TvButton("Configurar desde el móvil (QR)", { open = false; onOpenPhoneConfig() }, enabled = !busy)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvButton("Comprobar y guardar", { viewModel.save(key) { open = false } }, enabled = !busy && key.isNotBlank())
                     TvButton("Desactivar", { viewModel.save(null) { open = false } }, enabled = !busy && configured)

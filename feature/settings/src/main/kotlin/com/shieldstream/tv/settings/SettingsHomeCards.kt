@@ -365,7 +365,7 @@ internal fun AboutCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (testing) localizedStringResource(StringsR.string.settings_bambi_testing) else "Bambi",
+                    if (testing) localizedStringResource(StringsR.string.settings_bambi_testing) else "CINEFRAN",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )
